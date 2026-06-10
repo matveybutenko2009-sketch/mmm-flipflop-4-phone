@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flip Clock</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg, #1a1a1a);
+    overflow: hidden;
+    font-family: 'Arial Black', Arial, sans-serif;
+    transition: background 0.3s;
+  }
+
+  /* ── Clock layout ── */
+  #clock {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    transition: transform 0.3s;
+  }
+
+  .group {
+    display: flex;
+    gap: 6px;
+  }
+
+  .separator {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin: 0 8px;
+    padding-bottom: 8px;
+    transition: gap 0.3s, width 0.3s;
+  }
+
+  .separator span {
+    display: block;
+    border-radius: 50%;
+    background: var(--sep, #ff6600);
+    transition: background 0.3s, width 0.2s, height 0.2s;
+  }
+
+  /* ── Size variants ── */
+  /* Small */
+  body.size-small .digit        { width: 80px; height: 106px; perspective: 400px; }
+  body.size-small .digit-num    { font-size: 80px; line-height: 106px; }
+  body.size-small .separator    { width: 16px; gap: 10px; }
+  body.size-small .separator span { width: 8px; height: 8px; }
+
+  /* Large (default) */
+  body.size-large .digit        { width: 120px; height: 160px; perspective: 600px; }
+  body.size-large .digit-num    { font-size: 120px; line-height: 160px; }
+  body.size-large .separator    { width: 24px; gap: 14px; }
+  body.size-large .separator span { width: 12px; height: 12px; }
+
+  /* ── Flip digit ── */
+  .digit {
+    position: relative;
+    transition: width 0.3s, height 0.3s;
+  }
+
+  /* shared half styles */
+  .top-static, .bottom-static,
+  .flip-top, .flip-bottom {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 50%;
+    overflow: hidden;
+    background: var(--card, #333);
+    border-radius: 8px 8px 0 0;
+    transition: background 0.3s;
+  }
+
+  .bottom-static, .flip-bottom {
+    top: 50%;
+    border-radius: 0 0 8px 8px;
+  }
+
+  .top-static::after, .bottom-static::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: rgba(0,0,0,0.45);
+  }
+  .top-static::after    { bottom: 0; }
+  .bottom-static::after { top: 0; }
+
+  .digit-num {
+    position: absolute;
+    left: 0; right: 0;
+    font-weight: 900;
+    text-align: center;
+    color: var(--text, #fff);
+    user-select: none;
+    transition: color 0.3s, font-size 0.3s, line-height 0.3s;
+  }
+
+  .top-static    .digit-num { top: 0; }
+  .bottom-static .digit-num { top: -100%; }
+
+  /* ── Flipping panels ── */
+  .flip-top, .flip-bottom {
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .flip-top {
+    top: 0;
+    transform-origin: bottom center;
+    transform: rotateX(0deg);
+    z-index: 2;
+  }
+
+  .flip-bottom {
+    top: 50%;
+    transform-origin: top center;
+    transform: rotateX(90deg);
+    z-index: 1;
+  }
+
+  .flip-top    .digit-num { top: 0; }
+  .flip-bottom .digit-num { top: -100%; }
+
+  /* ── Flip animation ── */
+  .digit.flipping .flip-top {
+    animation: flipTop 0.3s ease-in forwards;
+  }
+  .digit.flipping .flip-bottom {
+    animation: flipBottom 0.3s ease-out 0.3s forwards;
+  }
+
+  @keyframes flipTop {
+    from { transform: rotateX(0deg); }
+    to   { transform: rotateX(-90deg); }
+  }
+  @keyframes flipBottom {
+    from { transform: rotateX(90deg); }
+    to   { transform: rotateX(0deg); }
+  }
+
+  /* ── Controls bar ── */
+  #controls {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 12px 20px;
+    transform: translateY(100%);
+    transition: transform 0.3s;
+  }
+
+  body:hover #controls,
+  #controls:focus-within {
+    transform: translateY(0);
+  }
+
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #ccc;
+  }
+
+  label { cursor: pointer; white-space: nowrap; }
+
+  input[type="color"] {
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    padding: 2px;
+    background: transparent;
+  }
+
+  button {
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 20px;
+    padding: 5px 16px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  button:hover { background: rgba(255,255,255,0.22); }
+  button.active { background: rgba(255,120,0,0.5); border-color: #ff6600; }
+
+  .divider {
+    width: 1px;
+    height: 28px;
+    background: rgba(255,255,255,0.15);
+  }
+
+  /* ── Mobile ── */
+  @media (max-width: 500px) {
+    body.size-large .digit        { width: 72px; height: 96px; perspective: 400px; }
+    body.size-large .digit-num    { font-size: 72px; line-height: 96px; }
+    body.size-large .separator    { width: 14px; gap: 10px; }
+    body.size-large .separator span { width: 8px; height: 8px; }
+
+    body.size-small .digit        { width: 48px; height: 64px; perspective: 300px; }
+    body.size-small .digit-num    { font-size: 48px; line-height: 64px; }
+    body.size-small .separator    { width: 10px; gap: 8px; }
+    body.size-small .separator span { width: 6px; height: 6px; }
+
+    #controls {
+      transform: translateY(0);
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 14px 16px;
+      max-height: 50vh;
+      overflow-y: auto;
+    }
+    .divider { display: none; }
+  }
+</style>
+</head>
+<body class="size-large">
+
+<div id="clock"></div>
+
+<div id="controls">
+  <div class="ctrl-group">
+    <button id="btn12" onclick="setFormat(12)">12h</button>
+    <button id="btn24" onclick="setFormat(24)">24h</button>
+  </div>
+  <div class="divider"></div>
+  <div class="ctrl-group">
+    <button id="btnSec" onclick="toggleSeconds()">Seconds</button>
+  </div>
+  <div class="divider"></div>
+  <div class="ctrl-group">
+    <button id="btnSmall" onclick="setSize('small')">Small</button>
+    <button id="btnLarge" onclick="setSize('large')">Large</button>
+  </div>
+  <div class="divider"></div>
+  <div class="ctrl-group">
+    <label for="cBg">Background</label>
+    <input type="color" id="cBg" oninput="setColor('--bg', this.value, 'bg')">
+  </div>
+  <div class="ctrl-group">
+    <label for="cCard">Card</label>
+    <input type="color" id="cCard" oninput="setColor('--card', this.value, 'card')">
+  </div>
+  <div class="ctrl-group">
+    <label for="cText">Digits</label>
+    <input type="color" id="cText" oninput="setColor('--text', this.value, 'text')">
+  </div>
+  <div class="ctrl-group">
+    <label for="cSep">Separator</label>
+    <input type="color" id="cSep" oninput="setColor('--sep', this.value, 'sep')">
+  </div>
+</div>
+
+<script>
+const defaults = { bg: '#1a1a1a', card: '#333333', text: '#ffffff', sep: '#ff6600' };
+let cfg = JSON.parse(localStorage.getItem('flipclock') || 'null') || {
+  format: 24,
+  seconds: false,
+  size: 'large',
+  colors: { ...defaults }
+};
+
+function makeDigit(id) {
+  const d = document.createElement('div');
+  d.className = 'digit';
+  d.id = 'digit-' + id;
+  d.innerHTML = `
+    <div class="top-static"><div class="digit-num">0</div></div>
+    <div class="bottom-static"><div class="digit-num">0</div></div>
+    <div class="flip-top"><div class="digit-num">0</div></div>
+    <div class="flip-bottom"><div class="digit-num">0</div></div>`;
+  return d;
+}
+
+function makeSep() {
+  const s = document.createElement('div');
+  s.className = 'separator';
+  s.innerHTML = '<span></span><span></span>';
+  return s;
+}
+
+const clockEl = document.getElementById('clock');
+let digitIds = [];
+
+function buildClock() {
+  clockEl.innerHTML = '';
+  digitIds = [];
+  const pairs = cfg.seconds
+    ? [['h1','h2'], ['m1','m2'], ['s1','s2']]
+    : [['h1','h2'], ['m1','m2']];
+
+  pairs.forEach((pair, idx) => {
+    const g = document.createElement('div');
+    g.className = 'group';
+    pair.forEach(id => { g.appendChild(makeDigit(id)); digitIds.push(id); });
+    clockEl.appendChild(g);
+    if (idx < pairs.length - 1) clockEl.appendChild(makeSep());
+  });
+}
+
+const currentValues = {};
+
+function setDigit(id, newVal, immediate) {
+  const el = document.getElementById('digit-' + id);
+  if (!el) return;
+  const cur = currentValues[id] ?? newVal;
+  if (cur === newVal && !immediate) return;
+
+  const [topStatic, bottomStatic, flipTop, flipBottom] = el.children;
+  const tsCur = topStatic.querySelector('.digit-num');
+  const bsCur = bottomStatic.querySelector('.digit-num');
+  const ftCur = flipTop.querySelector('.digit-num');
+  const fbNew = flipBottom.querySelector('.digit-num');
+
+  if (immediate) {
+    tsCur.textContent = bsCur.textContent = ftCur.textContent = fbNew.textContent = newVal;
+    currentValues[id] = newVal;
+    return;
+  }
+
+  ftCur.textContent = cur;
+  fbNew.textContent = newVal;
+  tsCur.textContent = cur;
+  bsCur.textContent = newVal;
+  currentValues[id] = newVal;
+
+  el.classList.remove('flipping');
+  void el.offsetWidth;
+  el.classList.add('flipping');
+
+  el.addEventListener('animationend', () => {
+    el.classList.remove('flipping');
+    tsCur.textContent = newVal;
+  }, { once: true });
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function tick() {
+  const now = new Date();
+  let h = now.getHours();
+  const m = now.getMinutes();
+  const s = now.getSeconds();
+  if (cfg.format === 12) h = h % 12 || 12;
+  const hStr = pad(h), mStr = pad(m), sStr = pad(s);
+  setDigit('h1', hStr[0]); setDigit('h2', hStr[1]);
+  setDigit('m1', mStr[0]); setDigit('m2', mStr[1]);
+  if (cfg.seconds) { setDigit('s1', sStr[0]); setDigit('s2', sStr[1]); }
+}
+
+function initDigits() {
+  const now = new Date();
+  let h = now.getHours();
+  const m = now.getMinutes(), s = now.getSeconds();
+  if (cfg.format === 12) h = h % 12 || 12;
+  const hStr = pad(h), mStr = pad(m), sStr = pad(s);
+  ['h1','h2','m1','m2','s1','s2'].forEach(id => currentValues[id] = undefined);
+  setDigit('h1', hStr[0], true); setDigit('h2', hStr[1], true);
+  setDigit('m1', mStr[0], true); setDigit('m2', mStr[1], true);
+  setDigit('s1', sStr[0], true); setDigit('s2', sStr[1], true);
+}
+
+function save() { localStorage.setItem('flipclock', JSON.stringify(cfg)); }
+
+function setFormat(f) {
+  cfg.format = f;
+  document.getElementById('btn12').classList.toggle('active', f === 12);
+  document.getElementById('btn24').classList.toggle('active', f === 24);
+  initDigits();
+  save();
+}
+
+function toggleSeconds() {
+  cfg.seconds = !cfg.seconds;
+  document.getElementById('btnSec').classList.toggle('active', cfg.seconds);
+  buildClock();
+  initDigits();
+  save();
+}
+
+function setSize(s) {
+  cfg.size = s;
+  document.body.className = 'size-' + s;
+  document.getElementById('btnSmall').classList.toggle('active', s === 'small');
+  document.getElementById('btnLarge').classList.toggle('active', s === 'large');
+  save();
+}
+
+function setColor(cssVar, value, key) {
+  document.documentElement.style.setProperty(cssVar, value);
+  cfg.colors[key] = value;
+  save();
+}
+
+function applyColors() {
+  const c = cfg.colors;
+  document.documentElement.style.setProperty('--bg',   c.bg   || defaults.bg);
+  document.documentElement.style.setProperty('--card', c.card || defaults.card);
+  document.documentElement.style.setProperty('--text', c.text || defaults.text);
+  document.documentElement.style.setProperty('--sep',  c.sep  || defaults.sep);
+  document.getElementById('cBg').value   = c.bg   || defaults.bg;
+  document.getElementById('cCard').value = c.card || defaults.card;
+  document.getElementById('cText').value = c.text || defaults.text;
+  document.getElementById('cSep').value  = c.sep  || defaults.sep;
+}
+
+applyColors();
+setSize(cfg.size || 'large');
+buildClock();
+initDigits();
+setFormat(cfg.format);
+document.getElementById('btnSec').classList.toggle('active', cfg.seconds);
+
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
